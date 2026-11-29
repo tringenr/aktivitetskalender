@@ -123,6 +123,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .entrybtn .meta{color:var(--pencil);font-size:.84rem;display:block}
 .entrybtn .note{font-family:var(--font-display);font-size:1.2rem;line-height:1.15;display:block;overflow-wrap:anywhere}
 .asking{display:flex;flex-direction:column;gap:10px;padding:12px 0;border-top:1px solid rgba(28,41,49,.15)}
+.earlier>summary{font-weight:700;padding:12px 0 4px;border-top:1px solid rgba(28,41,49,.15)}
 .asking:first-of-type{border-top:none;padding-top:0}
 .asking .what{font-family:var(--font-display);font-size:1.75rem;font-weight:700;line-height:1;overflow-wrap:anywhere}
 
@@ -317,7 +318,7 @@ const SB_KEY='sb_publishable_Jx4bZglSeolNNAl8P3spRA_dbYWYBfO'; /* öppen nyckel,
 const TEST=/[?&]lokal=1/.test(location.search);
 let sb=null;
 const auth={status:'unknown',email:'',uid:'',err:'',busy:false,typed:''};
-let renderPending=false,openRate=null,moreOpen=false,menuOpen=false,undoTimer=null;
+let renderPending=false,openRate=null,moreOpen=false,menuOpen=false,undoTimer=null,askOpen=false;
 
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
@@ -586,6 +587,9 @@ function rate(e,v){
   openRate=null;
   putEntry(Object.assign({},e,{after:v,ratedAt:new Date().toISOString(),ratedBy:state.me||null}));
 }
+function backfilled(e){return !!e.createdAt&&isLate(e.at,e.createdAt)}
+function wantsRating(e){return typeof e.after!=='number'&&!e.skipped&&!backfilled(e)}
+function skip(e){if(openRate===e.id)openRate=null;putEntry(Object.assign({},e,{skipped:true}))}
 function entryMeta(e){
   const t=[];const rated=typeof e.after==='number';
   if(e.choice!=='own')t.push('på förslag');
@@ -593,6 +597,7 @@ function entryMeta(e){
   if(typeof e.before==='number')t.push('gissade '+e.before);
   if(rated&&isLate(e.at,e.ratedAt))t.push('siffra i efterhand');
   if(rated&&e.ratedBy&&e.ratedBy!==e.person)t.push('siffran satt av '+personName(e.ratedBy));
+  if(!rated)t.push(backfilled(e)?'efterregistrerad, utan siffra':'utan siffra');
   return t.join(', ');
 }
 function journalRow(e){
@@ -604,22 +609,30 @@ function journalRow(e){
       e.note?h('span',{class:'note',text:'”'+String(e.note)+'”'}):null),
     stamp(e.after));
 }
-function askCard(items){
+function askCard(todays,earlier){
   const c=h('section',{class:'paper ask'},h('h2',{text:'Hur var det?'}));
-  const current=items.some(x=>x.e.id===openRate)?openRate:items[0].e.id;
-  items.forEach(x=>{
-    const e=x.e;const when=(x.label?x.label+', ':'')+'kl. '+timeOf(e.at);
-    if(e.id===current){
-      c.append(h('div',{class:'asking'},
-        h('div',{class:'row between'},h('span',{class:'what',text:String(e.name)}),h('span',{class:'muted small',text:when})),
-        scale(null,v=>rate(e,v),'Siffra efter '+String(e.name)),
-        h('p',{class:'muted small',text:(typeof e.before==='number'?'Gissningen före var '+e.before+'. ':'')+'0 är riktigt tungt och 10 är riktigt bra. Noll är ett helt okej svar.'})));
-    }else{
-      c.append(h('div',{class:'asking'},h('div',{class:'row between'},
-        h('span',{},h('strong',{text:String(e.name)}),' ',h('span',{class:'muted small',text:when})),
-        h('button',{class:'secondary',type:'button',disabled:state.readOnly?true:null,text:'Sätt siffra',onclick:()=>{openRate=e.id;render()}}))));
-    }
-  });
+  const shown=askOpen?todays.concat(earlier):todays;
+  const current=shown.some(x=>x.e.id===openRate)?openRate:(todays.length?todays[0].e.id:null);
+  const rowOf=x=>{
+    const e=x.e,when=(x.label?x.label+', ':'')+'kl. '+timeOf(e.at),ro=state.readOnly?true:null;
+    const skipBtn=h('button',{class:'linkbtn small',type:'button',disabled:ro,text:'Hoppa över',onclick:()=>skip(e)});
+    if(e.id===current)return h('div',{class:'asking'},
+      h('div',{class:'row between'},h('span',{class:'what',text:String(e.name)}),h('span',{class:'muted small',text:when})),
+      scale(null,v=>rate(e,v),'Siffra efter '+String(e.name)),
+      h('div',{class:'row between'},
+        h('p',{class:'muted small',style:'flex:1;min-width:12em',text:(typeof e.before==='number'?'Gissningen före var '+e.before+'. ':'')+'0 är riktigt tungt och 10 är riktigt bra. Noll är ett helt okej svar.'}),
+        skipBtn));
+    return h('div',{class:'asking'},h('div',{class:'row between'},
+      h('span',{},h('strong',{text:String(e.name)}),' ',h('span',{class:'muted small',text:when})),
+      h('div',{class:'row'},skipBtn,h('button',{class:'secondary',type:'button',disabled:ro,text:'Sätt siffra',onclick:()=>{openRate=e.id;render()}}))));
+  };
+  todays.forEach(x=>c.append(rowOf(x)));
+  if(earlier.length){
+    const n=earlier.length;
+    c.append(h('details',{class:'earlier',open:askOpen?true:null,ontoggle:ev=>{askOpen=ev.target.open}},
+      h('summary',{text:(n===1?'1 aktivitet':n+' aktiviteter')+' från tidigare dagar saknar siffra'}),
+      h('div',{},earlier.map(rowOf))));
+  }
   return c;
 }
 function planLine(plan){
@@ -662,10 +675,10 @@ function renderToday(view){
   const day=getDay(p.id,state.date);
   const week=weekNo(startDate(),state.date);
   const list=entriesFor(p.id,state.date);
-  const rated=list.filter(e=>typeof e.after==='number');
-  const asks=list.filter(e=>typeof e.after!=='number').map(e=>({e:e,label:''}))
-    .concat([1,2].flatMap(n=>entriesFor(p.id,addDays(state.date,-n)).filter(e=>typeof e.after!=='number')
-      .map(e=>({e:e,label:n===1?'dagen innan':'två dagar innan'}))));
+  const todays=list.filter(wantsRating).map(e=>({e:e,label:''}));
+  const earlier=[1,2].flatMap(n=>entriesFor(p.id,addDays(state.date,-n)).filter(wantsRating)
+      .map(e=>({e:e,label:n===1?'dagen innan':'två dagar innan'})));
+  const done=list.filter(e=>!wantsRating(e));
   const isToday=state.date===today();
   const setDay=patch=>putDay(Object.assign({},day,patch));
 
@@ -689,11 +702,11 @@ function renderToday(view){
     const hc=heavyCard(day,setDay);if(hc)view.append(hc);
     const pc=planCard(p.id,isToday);if(pc)view.append(pc);
   }
-  if(asks.length)view.append(askCard(asks));
+  if(todays.length||earlier.length)view.append(askCard(todays,earlier));
 
   const j=h('section',{class:'paper'},h('h2',{text:isToday?'Dagen hittills':'Dagens aktiviteter'}));
-  if(rated.length)j.append(h('div',{class:'journal'},rated.map(journalRow)));
-  else j.append(h('p',{class:'muted',text:list.length?'Sätt en siffra här ovanför, så hamnar aktiviteten här.':'Tomt än så länge. Börja med det senaste '+String(p.name)+' gjorde.'}));
+  if(done.length)j.append(h('div',{class:'journal'},done.map(journalRow)));
+  else j.append(h('p',{class:'muted',text:list.length?'Sätt en siffra eller hoppa över här ovanför, så hamnar aktiviteten här.':'Tomt än så länge. Börja med det senaste '+String(p.name)+' gjorde.'}));
   view.append(j);
 
   const vals=[];
@@ -770,6 +783,7 @@ function entrySheet(existing,preset){
     id:newId(),person:state.person,date:state.date,name:preset?String(preset.name):'',level:preset&&preset.level!=null?preset.level:null,
     time:preset&&preset.time?preset.time:pad(now.getHours())+':'+pad(now.getMinutes()),choice:'own',before:null,after:null,note:'',planned:!!(preset&&preset.planned)};
   let confirmDel=false,err='';
+  const lateNow=()=>{if(existing)return true;const hm=String(d.time||'').split(':').map(Number);const dt=parseDate(d.date);dt.setHours(hm[0]||0,hm[1]||0,0,0);return Date.now()-dt>2*3600e3};
   const load=getDay(d.person,d.date).type;
   function save(){
     const name=String(d.name||'').trim();
@@ -779,7 +793,7 @@ function entrySheet(existing,preset){
     const e={id:d.id,person:d.person,date:d.date,at:dt.toISOString(),name:name,level:d.level==null?null:d.level,choice:d.choice,
       before:typeof d.before==='number'?d.before:null,after:typeof d.after==='number'?d.after:null,
       note:String(d.note||'').trim(),planned:!!d.planned,by:existing?(existing.by||null):(state.me||null),
-      createdAt:existing&&existing.createdAt?existing.createdAt:new Date().toISOString(),ratedAt:null,ratedBy:null};
+      createdAt:existing&&existing.createdAt?existing.createdAt:new Date().toISOString(),ratedAt:null,ratedBy:null,skipped:!!(existing&&existing.skipped)};
     if(e.after!==null){
       if(existing&&existing.after===e.after&&existing.ratedAt){e.ratedAt=existing.ratedAt;e.ratedBy=d.ratedBy||null}
       else{e.ratedAt=new Date().toISOString();e.ratedBy=state.me||null}
@@ -797,7 +811,7 @@ function entrySheet(existing,preset){
       root.append(h('div',{class:'startrow'},
         h('label',{class:'field',for:'f-name'},existing?'Aktivitet':'Eller skriv en egen',
           h('input',{id:'f-name',type:'text',maxlength:'80',value:d.name||'',autocomplete:'off',oninput:ev=>{d.name=ev.target.value;d.level=null}})),
-        h('label',{class:'field',for:'f-time'},'Ungefär när',h('input',{id:'f-time',type:'time',value:d.time||'',onchange:ev=>{d.time=ev.target.value}}))));
+        h('label',{class:'field',for:'f-time'},'Ungefär när',h('input',{id:'f-time',type:'time',value:d.time||'',onchange:ev=>{d.time=ev.target.value;build()}}))));
       root.append(h('div',{class:'row'},h('span',{class:'muted small',text:'Vems idé?'}),
         seg([{v:'own',t:'Eget val'},{v:'suggested',t:'På förslag'}],d.choice,v=>{d.choice=v;build()},'Vems idé')));
       root.append(h('div',{class:'step'},
@@ -806,16 +820,18 @@ function entrySheet(existing,preset){
       root.append(h('div',{class:'step'},
         h('div',{class:'row between'},h('h3',{text:'Efter'}),h('span',{class:'muted small',text:'Hur blev det?'})),
         scale(typeof d.after==='number'?d.after:null,v=>{d.after=d.after===v?null:v;build()},'Siffra efteråt'),
-        h('p',{class:'muted small',text:'0 är riktigt tungt, 10 är riktigt bra. Båda går att hoppa över. Utan siffra efter hamnar aktiviteten under Hur var det?'})));
+        h('p',{class:'muted small',text:'0 är riktigt tungt, 10 är riktigt bra. Båda går att hoppa över. Utan siffra efter hamnar aktiviteten under Hur var det?, utom när den läggs in i efterhand.'})));
       root.append(h('label',{class:'field',for:'f-note'},'Anteckning, gärna med egna ord',
         h('textarea',{id:'f-note',class:'short',maxlength:'400',oninput:ev=>{d.note=ev.target.value},text:d.note||''})));
       if(!existing)root.append(h('div',{class:'row'},h('span',{class:'muted small',text:'Vem fyller i?'}),
         seg(S().people.map(p=>({v:p.id,t:String(p.name)})),state.me,v=>{state.me=v;lsSet('ak.me',v);build()},'Vem fyller i')));
+      if(existing&&existing.skipped&&typeof d.after!=='number')root.append(h('div',{},h('button',{class:'linkbtn small',type:'button',text:'Fråga efter siffran igen',
+        onclick:()=>{putEntry(Object.assign({},existing,{skipped:false}));closeSheet()}})));
       if(existing&&typeof existing.after==='number')root.append(h('div',{class:'row'},h('span',{class:'muted small',text:'Vem satte siffran?'}),
         seg(S().people.map(p=>({v:p.id,t:String(p.name)})),d.ratedBy||null,v=>{d.ratedBy=v;build()},'Vem satte siffran')));
       if(err)root.append(h('p',{class:'notice onpaper',role:'alert',text:err}));
       root.append(h('div',{class:'savebar'},h('button',{class:'primary',type:'button',disabled:state.readOnly?true:null,
-        text:typeof d.after==='number'?'Spara':'Spara, siffran kommer sen',onclick:save})));
+        text:typeof d.after==='number'||lateNow()?'Spara':'Spara, siffran kommer sen',onclick:save})));
       if(existing)root.append(confirmDel
         ?h('div',{class:'row'},h('button',{class:'danger',type:'button',text:'Ja, ta bort',onclick:()=>{delEntry(existing.id);closeSheet()}}),
             h('button',{class:'linkbtn',type:'button',text:'Ångra',onclick:()=>{confirmDel=false;build()}}))
