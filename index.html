@@ -95,7 +95,18 @@ nav.views a[aria-current="page"]{color:var(--glow);border-bottom-color:var(--emb
 .secondary{background:var(--sheet);border:1.5px solid rgba(28,41,49,.3);border-radius:10px;padding:9px 14px;min-height:44px;font-weight:700}
 .danger{background:none;border:1.5px solid var(--rule);border-radius:10px;padding:9px 14px;min-height:44px;color:var(--pencil)}
 button:disabled{opacity:.5;cursor:not-allowed}
-.addbar{position:sticky;bottom:12px;z-index:5}
+.addbtn{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:70px;padding:14px 18px;border:none;border-radius:16px;
+  background:var(--ember);color:var(--ink);font-family:var(--font-display);font-weight:700;font-size:1.9rem;line-height:1;
+  box-shadow:0 0 0 3px rgba(255,223,168,.35),0 10px 28px rgba(242,162,58,.45),0 6px 14px rgba(0,0,0,.4)}
+.addbtn .plus{flex:none;width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--ember);display:inline-flex;align-items:center;justify-content:center;
+  font-family:var(--font-body);font-size:1.7rem;font-weight:700;line-height:1;padding-bottom:3px}
+.addbtn:active{transform:translateY(1px)}
+.addhero{margin-top:2px}
+.addbar{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(rgba(16,25,32,0),rgba(16,25,32,.92) 38%);transform:translateY(110%);transition:transform .18s ease-out;pointer-events:none}
+.addbar>*{max-width:508px;margin:0 auto;pointer-events:auto}
+.addbar.show{transform:none}
+@media (prefers-reduced-motion:reduce){.addbar{transition:none}}
 
 .planrow{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--rule)}
 .planrow:first-of-type{border-top:none;padding-top:0}
@@ -670,6 +681,20 @@ function heavyCard(day,setDay){
     h('div',{class:'seg',role:'group','aria-label':'Steg för en tung dag'},steps.map((s,i)=>s?h('button',{type:'button',class:'chip','aria-pressed':String(!!done[i]),
       disabled:state.readOnly?true:null,text:(done[i]?'✓ ':'')+s,onclick:()=>{const d=steps.map((x,j)=>j===i?!done[j]:!!done[j]);setDay({heavyDone:d})}}):null)));
 }
+function addButton(copy){
+  const p=S().people.find(x=>x.id===state.person)||S().people[0];
+  return h('button',{class:'addbtn',type:'button',tabindex:copy?'-1':null,disabled:state.readOnly?true:null,
+    'aria-label':'Lägg till aktivitet för '+String(p.name),onclick:()=>entrySheet(null)},
+    h('span',{class:'plus','aria-hidden':'true',text:'+'}),h('span',{text:'Lägg till aktivitet'}));
+}
+let heroObs=null;
+function watchHero(){
+  if(heroObs){heroObs.disconnect();heroObs=null}
+  const hero=document.getElementById('addhero'),bar=document.getElementById('addbar');
+  if(!hero||!bar||!('IntersectionObserver' in window)){if(bar)bar.classList.add('show');return}
+  heroObs=new IntersectionObserver(es=>{const out=!es[0].isIntersecting&&es[0].boundingClientRect.top<0;bar.classList.toggle('show',out);bar.setAttribute('aria-hidden',String(!out))});
+  heroObs.observe(hero);
+}
 function renderToday(view){
   const p=S().people.find(x=>x.id===state.person)||S().people[0];
   const day=getDay(p.id,state.date);
@@ -693,6 +718,7 @@ function renderToday(view){
       h('button',{class:'arrow',type:'button','aria-label':'Föregående dag',text:'‹',onclick:()=>{state.date=addDays(state.date,-1);openRate=null;render()}}),
       h('p',{},h('strong',{text:phaseParts(week)[0]}),phaseParts(week)[1]?h('span',{text:phaseParts(week)[1]}):null),
       h('button',{class:'arrow',type:'button','aria-label':'Nästa dag',text:'›',onclick:()=>{state.date=addDays(state.date,1);openRate=null;render()}}))));
+  view.append(h('div',{class:'addhero',id:'addhero'},addButton(false)));
   if(!isToday)view.append(h('div',{style:'text-align:center'},h('button',{class:'linkbtn',type:'button',style:'color:var(--glow)',text:'Tillbaka till i dag',onclick:()=>{state.date=today();render()}})));
 
   const full=isFull(p);
@@ -730,7 +756,8 @@ function renderToday(view){
 
   if(state.me)view.append(h('p',{class:'whoami'},'Den här enheten fyller i som '+personName(state.me)+'. ',
     h('button',{class:'linkbtn',type:'button',style:'color:var(--glow)',text:'Byt',onclick:()=>{state.me=null;render();window.scrollTo(0,0)}})));
-  view.append(h('div',{class:'addbar'},h('button',{class:'primary',type:'button',disabled:state.readOnly?true:null,text:'Lägg till aktivitet',onclick:()=>entrySheet(null)})));
+  view.append(h('div',{class:'addbar',id:'addbar','aria-hidden':'true'},addButton(true)));
+  view.append(h('div',{style:'height:96px'}));
 }
 
 /* ---------- Dialoger ---------- */
@@ -1212,6 +1239,7 @@ function render(){
   const frag=document.createDocumentFragment();
   if(state.view==='vecka')renderWeek(frag);else if(state.view==='diagram')renderCharts(frag);else if(state.view==='installningar')renderSettings(frag);else renderToday(frag);
   view.replaceChildren(frag);
+  if(state.view==='idag')watchHero();else if(heroObs){heroObs.disconnect();heroObs=null}
 }
 document.getElementById('view').addEventListener('focusout',()=>{setTimeout(()=>{if(renderPending){renderPending=false;render()}},0)});
 window.addEventListener('hashchange',()=>{renderPending=false;render()});
