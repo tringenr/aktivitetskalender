@@ -453,7 +453,7 @@ const today=()=>dateStr(new Date());
 const state={mode:'loading',loaded:false,readOnly:false,note:'',settings:null,entries:new Map(),days:new Map(),weeks:new Map(),
   date:today(),person:'p0',me:null,view:'idag'};
 /* Höj vid varje ändring. Öppna appar jämför mot filen på servern och laddar om när den skiljer sig. */
-const APP_VERSION='2026-12-05.3';
+const APP_VERSION='2026-12-05.4';
 const SB_URL='https://uqrncdwoshnggdtybuao.supabase.co';
 const SB_KEY='sb_publishable_Jx4bZglSeolNNAl8P3spRA_dbYWYBfO'; /* öppen nyckel, gjord för att ligga i sidan */
 const TEST=/[?&]lokal=1/.test(location.search);
@@ -959,6 +959,7 @@ function entrySheet(existing,preset){
     id:newId(),person:state.person,date:state.date,name:preset?String(preset.name):'',level:preset&&preset.level!=null?preset.level:null,
     time:preset&&preset.time?preset.time:pad(now.getHours())+':'+pad(now.getMinutes()),choice:'own',before:null,after:null,note:'',planned:!!(preset&&preset.planned)};
   let confirmDel=false,err='';
+  const saveLabel=()=>typeof d.after==='number'||lateNow()?'Spara':'Spara, siffran kommer sen';
   const lateNow=()=>{if(existing)return true;const hm=String(d.time||'').split(':').map(Number);const dt=parseDate(d.date);dt.setHours(hm[0]||0,hm[1]||0,0,0);return Date.now()-dt>2*3600e3};
   const load=getDay(d.person,d.date).type;
   function save(){
@@ -987,7 +988,7 @@ function entrySheet(existing,preset){
       root.append(h('div',{class:'startrow'},
         h('label',{class:'field',for:'f-name'},existing?'Aktivitet':'Eller skriv en egen',
           h('input',{id:'f-name',type:'text',maxlength:'80',value:d.name||'',autocomplete:'off',oninput:ev=>{d.name=ev.target.value;d.level=null}})),
-        h('label',{class:'field',for:'f-time'},'Ungefär när',h('input',{id:'f-time',type:'time',value:d.time||'',onchange:ev=>{d.time=ev.target.value;build()}}))));
+        h('label',{class:'field',for:'f-time'},'Ungefär när',h('input',{id:'f-time',type:'time',value:d.time||'',onchange:ev=>{d.time=ev.target.value;const b=document.getElementById('f-save');if(b)b.textContent=saveLabel()}}))));
       root.append(h('div',{class:'row'},h('span',{class:'muted small',text:'Vems idé?'}),
         seg([{v:'own',t:'Eget val'},{v:'suggested',t:'På förslag'}],d.choice,v=>{d.choice=v;build()},'Vems idé')));
       root.append(h('div',{class:'step'},
@@ -1007,7 +1008,7 @@ function entrySheet(existing,preset){
         seg(S().people.map(p=>({v:p.id,t:String(p.name)})),d.ratedBy||null,v=>{d.ratedBy=v;build()},'Vem satte siffran')));
       if(err)root.append(h('p',{class:'notice onpaper',role:'alert',text:err}));
       root.append(h('div',{class:'savebar'},h('button',{class:'primary',type:'button',disabled:state.readOnly?true:null,
-        text:typeof d.after==='number'||lateNow()?'Spara':'Spara, siffran kommer sen',onclick:save})));
+        id:'f-save',text:saveLabel(),onclick:save})));
       if(existing)root.append(confirmDel
         ?h('div',{class:'row'},h('button',{class:'danger',type:'button',text:'Ja, ta bort',onclick:()=>{delEntry(existing.id);closeSheet()}}),
             h('button',{class:'linkbtn',type:'button',text:'Ångra',onclick:()=>{confirmDel=false;build()}}))
@@ -1369,7 +1370,7 @@ function renderSettings(view){
 function render(){
   const view=document.getElementById('view');
   const ae=document.activeElement;
-  if(ae&&view.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='time'&&ae.type!=='date'){renderPending=true;return}
+  if(ae&&view.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){renderPending=true;return}
   const hash=(location.hash||'').replace('#','');
   state.view=hash==='vecka'||hash==='installningar'||hash==='diagram'?hash:'idag';
   ['idag','vecka','diagram','installningar'].forEach(v=>{
