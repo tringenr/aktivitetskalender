@@ -68,11 +68,11 @@ nav.views a[aria-current="page"]{color:var(--glow);border-bottom-color:var(--emb
 /* Fotokortet: sidans enda utsmyckade del */
 .polaroid{position:relative;background:var(--sheet);padding:10px 10px 4px;border-radius:3px;box-shadow:0 16px 30px rgba(0,0,0,.5);transform:rotate(-1.1deg);margin:8px 4px 0}
 .polaroid::before{content:"";position:absolute;top:-11px;left:50%;width:96px;height:24px;transform:translateX(-50%) rotate(2.5deg);background:rgba(255,226,160,.8);box-shadow:0 1px 2px rgba(0,0,0,.25)}
-.photo{position:relative;min-height:150px;border-radius:2px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:14px;
-  background:radial-gradient(95% 125% at 12% 96%,#ffdc94 0,#f2a23a 17%,#b9562b 40%,rgba(58,38,40,0) 70%),linear-gradient(#24343d,#141e25)}
-.photo::before{content:"";position:absolute;inset:0;
-  background:repeating-linear-gradient(90deg,rgba(8,13,17,0) 0 38px,rgba(8,13,17,.88) 38px 49px,rgba(8,13,17,0) 49px 104px,rgba(8,13,17,.7) 104px 110px,rgba(8,13,17,0) 110px 163px,rgba(8,13,17,.82) 163px 176px,rgba(8,13,17,0) 176px 229px)}
-.photo>*{position:relative}
+.photo{position:relative;min-height:150px;border-radius:2px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:14px;background:#141e25}
+.photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,12,16,0) 30%,rgba(8,12,16,.5));pointer-events:none}
+.photo>*{position:relative;z-index:1}
+.photo>.scene{position:absolute;inset:0;z-index:0}
+.scene svg{width:100%;height:100%;display:block}
 .photo .when{color:#ffe9c4;font-weight:700;font-size:.9rem;text-shadow:0 1px 8px rgba(0,0,0,.8)}
 .photo .big{font-family:var(--font-display);font-weight:700;font-size:2.7rem;line-height:.95;color:#fff6e2;text-shadow:0 2px 12px rgba(0,0,0,.75)}
 .photo .sum{color:#ffe9c4;font-size:.95rem;text-shadow:0 1px 8px rgba(0,0,0,.8)}
@@ -89,6 +89,8 @@ nav.views a[aria-current="page"]{color:var(--glow);border-bottom-color:var(--emb
 .seg button,.chip{border:1.5px solid rgba(28,41,49,.3);background:var(--sheet);border-radius:999px;padding:8px 15px;min-height:42px}
 .seg button[aria-pressed="true"],.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:700}
 .daytype{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.daytype .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+.daytype .seg button{padding:8px 2px;font-size:.92rem;min-height:44px}
 .daytype .q{font-family:var(--font-display);font-size:1.5rem;font-weight:700}
 .linkbtn{background:none;border:none;padding:6px 0;color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-color:var(--ember);text-decoration-thickness:2px;text-underline-offset:3px}
 .primary{background:var(--ember);color:var(--ink);border:none;border-radius:12px;padding:14px 16px;font-weight:700;font-size:1.08rem;min-height:54px;width:100%;box-shadow:0 8px 18px rgba(0,0,0,.4)}
@@ -173,6 +175,7 @@ td:first-child{overflow-wrap:anywhere}
 .key{display:inline-flex;align-items:center;gap:6px}
 .sw{width:11px;height:11px;border-radius:50%;flex:none}
 .sw.sq{border-radius:1px}
+.sw.tri{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .sw.dia{border-radius:0;transform:rotate(45deg) scale(.85)}
 .readout{font-size:.86rem;color:var(--pencil);min-height:2.6em}
 svg.chart{width:100%;height:auto;display:block;overflow:visible}
@@ -319,7 +322,78 @@ function buildCsv(people,entries,days,weeks){
 /*PURE-END*/
 
 const FACES={0:'😞',3:'😕',5:'😐',7:'🙂',10:'😄'};
-const DAYTYPES=[{v:'vanlig',t:'Vanlig'},{v:'halvtung',t:'Halvtung'},{v:'tung',t:'Tung'}];
+const DAYTYPES=[{v:'bra',t:'Bra'},{v:'vanlig',t:'Vanlig'},{v:'halvtung',t:'Halvtung'},{v:'tung',t:'Tung'}];
+/* Bildmotiv för datumkortet. Ett per dag, samma på alla enheter, aldrig samma två dagar i rad. */
+function starfield(n,seed){
+  let x=seed,out='';
+  const r=()=>{x=(Math.imul(x,1103515245)+12345)>>>0;return x/4294967296};
+  for(let i=0;i<n;i++){const cx=(r()*400).toFixed(1),cy=(r()*140).toFixed(1),rr=(0.5+r()*1.1).toFixed(2),o=(0.35+r()*0.65).toFixed(2);out+='<circle cx="'+cx+'" cy="'+cy+'" r="'+rr+'" fill="#fff" opacity="'+o+'"/>'}
+  return out;
+}
+function pines(y0,count,seed,color,hMin,hMax){
+  let x=seed,d='M0,220 L0,'+y0+' ';
+  const r=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296};
+  const step=400/count;
+  for(let i=0;i<count;i++){const cx=i*step+step/2,h=hMin+r()*(hMax-hMin),w=step*0.55;d+='L'+(cx-w).toFixed(1)+','+y0+' L'+cx.toFixed(1)+','+(y0-h).toFixed(1)+' L'+(cx+w).toFixed(1)+','+y0+' '}
+  return '<path d="'+d+'L400,'+y0+' L400,220 Z" fill="'+color+'"/>';
+}
+const SCENES=[
+  /* Skog i skymning */
+  '<defs><linearGradient id="s0a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24343d"/><stop offset="1" stop-color="#141e25"/></linearGradient>'+
+  '<radialGradient id="s0b" gradientUnits="userSpaceOnUse" cx="70" cy="200" r="260"><stop offset="0" stop-color="#ffdc94"/><stop offset="0.16" stop-color="#f2a23a"/><stop offset="0.4" stop-color="#b9562b"/><stop offset="0.75" stop-color="#3a2628" stop-opacity="0"/></radialGradient></defs>'+
+  '<rect width="400" height="220" fill="url(#s0a)"/><rect width="400" height="220" fill="url(#s0b)"/>'+
+  '<g fill="#080d11"><rect x="38" width="11" height="220" opacity=".88"/><rect x="104" width="6" height="220" opacity=".7"/><rect x="163" width="13" height="220" opacity=".82"/><rect x="240" width="9" height="220" opacity=".75"/><rect x="305" width="15" height="220" opacity=".9"/><rect x="366" width="7" height="220" opacity=".7"/></g>',
+  /* Kväll vid havet */
+  '<defs><linearGradient id="s1a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2a4a"/><stop offset="0.45" stop-color="#8f4468"/><stop offset="0.75" stop-color="#f19a4c"/><stop offset="1" stop-color="#ffd58a"/></linearGradient>'+
+  '<linearGradient id="s1b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3a5c"/><stop offset="1" stop-color="#14141f"/></linearGradient></defs>'+
+  '<rect width="400" height="142" fill="url(#s1a)"/><circle cx="290" cy="142" r="26" fill="#ffe7b0"/><rect y="142" width="400" height="78" fill="url(#s1b)"/>'+
+  '<g fill="#ffd58a"><rect x="262" y="148" width="56" height="2" opacity=".7"/><rect x="272" y="156" width="36" height="2" opacity=".5"/><rect x="280" y="165" width="20" height="2" opacity=".35"/></g>'+
+  '<path d="M0,112 L46,108 L74,120 L118,150 L130,220 L0,220 Z" fill="#120f18"/><path d="M24,109 L29,74 L34,109 Z M40,108 L44,86 L48,108 Z M56,111 L61,66 L66,113 Z" fill="#120f18"/>',
+  /* Stjärnnatt */
+  '<defs><linearGradient id="s2a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1330"/><stop offset="1" stop-color="#22355e"/></linearGradient></defs>'+
+  '<rect width="400" height="220" fill="url(#s2a)"/>'+starfield(60,7)+
+  '<circle cx="322" cy="48" r="18" fill="#fff3d6"/><circle cx="330" cy="43" r="16" fill="#0f1a3a"/>'+
+  pines(186,18,3,'#0b1226',18,40)+pines(204,24,11,'#04070f',14,34),
+  /* Morgondimma */
+  '<defs><linearGradient id="s3a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f8796"/><stop offset="1" stop-color="#b9c4c3"/></linearGradient></defs>'+
+  '<rect width="400" height="220" fill="url(#s3a)"/><circle cx="110" cy="70" r="22" fill="#fff8e6" opacity=".9"/>'+
+  '<path d="M0,120 Q60,96 120,112 T250,104 T400,110 L400,220 L0,220 Z" fill="#5f7684" opacity=".85"/>'+
+  '<rect y="128" width="400" height="16" fill="#d9e0dd" opacity=".45"/>'+
+  '<path d="M0,150 Q80,126 170,146 T400,138 L400,220 L0,220 Z" fill="#3e5463"/>'+
+  '<rect y="162" width="400" height="12" fill="#cdd6d4" opacity=".28"/>'+
+  pines(196,22,5,'#24343f',16,36),
+  /* Vägen hem */
+  '<defs><linearGradient id="s4a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#36284a"/><stop offset="0.5" stop-color="#b9536a"/><stop offset="0.82" stop-color="#f4a35a"/><stop offset="1" stop-color="#ffdca0"/></linearGradient></defs>'+
+  '<rect width="400" height="152" fill="url(#s4a)"/><rect y="150" width="400" height="70" fill="#1b1a24"/>'+
+  '<path d="M186,150 L198,150 L330,220 L110,220 Z" fill="#2b2934"/><g fill="#e8c27a" opacity=".55"><path d="M191,158 L194,158 L196,166 L190,166 Z"/><path d="M188,176 L195,176 L198,190 L185,190 Z"/><path d="M183,204 L197,204 L201,220 L178,220 Z"/></g>'+
+  '<g stroke="#0c0b12" stroke-width="1.2" fill="none"><path d="M352,44 Q300,70 262,92 Q236,108 222,118 Q212,126 206,132"/><path d="M352,52 Q300,78 262,98 Q236,112 222,122"/></g>'+
+  '<g fill="#0c0b12"><rect x="349" y="38" width="6" height="182"/><rect x="336" y="44" width="32" height="4"/><rect x="259" y="88" width="4" height="70"/><rect x="250" y="91" width="22" height="3"/><rect x="220" y="115" width="3" height="40"/><rect x="214" y="117" width="15" height="2"/><rect x="205" y="130" width="2" height="22"/></g>',
+  /* Fjäll i gryning */
+  '<defs><linearGradient id="s5a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3a4a"/><stop offset="0.5" stop-color="#6f9aa3"/><stop offset="0.85" stop-color="#f2c08f"/><stop offset="1" stop-color="#f7d9b0"/></linearGradient></defs>'+
+  '<rect width="400" height="220" fill="url(#s5a)"/>'+
+  '<path d="M0,150 L70,92 L120,128 L190,70 L260,124 L320,88 L400,140 L400,220 L0,220 Z" fill="#5d7480"/>'+
+  '<path d="M190,70 L176,82 L186,80 L192,88 L200,80 L206,84 Z M320,88 L308,98 L318,96 L324,102 L330,96 Z M70,92 L60,100 L70,99 L76,104 Z" fill="#f2f0ea"/>'+
+  '<path d="M0,176 L80,138 L150,170 L230,130 L310,168 L400,150 L400,220 L0,220 Z" fill="#2a3c48"/>'+
+  pines(206,20,9,'#0f1a21',14,30)
+];
+const sceneMemo=new Map();
+function sceneIndex(date){
+  /* Varje dag väljer ett annat motiv än dagen innan, räknat från ett fast startdatum. */
+  const n=SCENES.length,day=d=>Math.round(parseDate(d)/864e5);
+  const mix=x=>{let h=(x+9973)|0;h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;return h>>>0};
+  const target=day(date),anchor=day('2024-01-01');
+  if(target<=anchor)return mix(target)%n;
+  if(sceneMemo.has(target))return sceneMemo.get(target);
+  let k=target;while(k>anchor&&!sceneMemo.has(k))k--;
+  let idx=sceneMemo.has(k)?sceneMemo.get(k):mix(anchor)%n;
+  for(let d=k+1;d<=target;d++){idx=(idx+1+mix(d)%(n-1))%n;sceneMemo.set(d,idx)}
+  return idx;
+}
+function sceneEl(date){
+  const el=document.createElement('span');el.className='scene';el.setAttribute('aria-hidden','true');
+  el.innerHTML='<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">'+SCENES[sceneIndex(date)]+'</svg>';
+  return el;
+}
 function dayLabel(type){const d=DAYTYPES.find(x=>x.v===type);return d?d.t+' dag':''}
 const today=()=>dateStr(new Date());
 const state={mode:'loading',loaded:false,readOnly:false,note:'',settings:null,entries:new Map(),days:new Map(),weeks:new Map(),
@@ -711,6 +785,7 @@ function renderToday(view){
   view.append(peopleTabs());
   view.append(h('section',{class:'polaroid','aria-label':'Vald dag'},
     h('div',{class:'photo'},
+      sceneEl(state.date),
       isToday?h('span',{class:'when',text:'I dag'}):null,
       h('span',{class:'big',text:niceDate(state.date,{weekday:'long',day:'numeric',month:'short'})}),
       h('span',{class:'sum',text:list.length?(list.length===1?'1 aktivitet':list.length+' aktiviteter'):'Inget inlagt än'})),
@@ -996,7 +1071,7 @@ function dataTable(heads,rows){
 }
 function waiting(text){return h('p',{class:'muted small',text:text})}
 function legend(items){
-  return h('div',{class:'legend'},items.map(it=>h('span',{class:'key'},h('span',{class:'sw'+(it.dia?' dia':'')+(it.sq?' sq':''),style:'background:'+it.color}),it.label)));
+  return h('div',{class:'legend'},items.map(it=>h('span',{class:'key'},h('span',{class:'sw'+(it.dia?' dia':'')+(it.sq?' sq':'')+(it.tri?' tri':''),style:'background:'+it.color}),it.label)));
 }
 const dm=d=>niceDate(d,{day:'numeric',month:'short'});
 
@@ -1052,7 +1127,7 @@ function chartDays(person,all){
   const days=dayAverages(all);
   if(days.length<5){c.append(waiting('Visas när minst fem dagar har en siffra. Nu finns '+days.length+'.'));return c}
   c.append(h('p',{class:'small',text:'Varje punkt är en dags snitt. En enstaka dag säger lite, titta på flera veckor.'}));
-  c.append(legend([{color:'var(--c-after)',label:'Vanlig eller omarkerad'},{color:'var(--c-before)',label:'Halvtung',sq:true},{color:'var(--ink)',label:'Tung',dia:true}]));
+  c.append(legend([{color:'#e7b04e',label:'Bra',tri:true},{color:'var(--c-after)',label:'Vanlig eller omarkerad'},{color:'var(--c-before)',label:'Halvtung',sq:true},{color:'var(--ink)',label:'Tung',dia:true}]));
   const first=days[0].date,lastData=days[days.length-1].date,last=today()>lastData?today():lastData;
   const span=Math.max(daysBetween(first,last),6),X0=24,X1=332,Y0=14,Y1=150,H=172;
   const x=d=>X0+daysBetween(first,d)*(X1-X0)/span,y=v=>Y1-v*(Y1-Y0)/10;
@@ -1066,6 +1141,8 @@ function chartDays(person,all){
     const label=niceDate(d.date,{weekday:'long',day:'numeric',month:'short'})+': snitt '+fmt(d.avg)+' på '+d.n+(d.n===1?' aktivitet':' aktiviteter')+(dayLabel(type)?', '+dayLabel(type).toLowerCase():'')+'.';
     svg.append(type==='tung'
       ?s('rect',{class:'ring',x:-4.5,y:-4.5,width:9,height:9,transform:'translate('+cx+','+cy+') rotate(45)',fill:'var(--ink)'})
+      :type==='bra'
+      ?s('path',{d:'M'+cx+','+(cy-6)+'L'+(cx+6)+','+(cy+4.5)+'L'+(cx-6)+','+(cy+4.5)+'Z',fill:'#e7b04e',stroke:'var(--ink)','stroke-width':1.2,'stroke-linejoin':'round'})
       :type==='halvtung'
       ?s('rect',{class:'ring',x:cx-4.5,y:cy-4.5,width:9,height:9,rx:1,fill:'var(--c-before)'})
       :s('circle',{class:'ring',cx:cx,cy:cy,r:5,fill:'var(--c-after)'}),
