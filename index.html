@@ -340,17 +340,6 @@ function pines(y0,count,seed,color,hMin,hMax){
 }
 function rng(seed){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 function snowfield(n,seed){const r=rng(seed);let o='';for(let i=0;i<n;i++)o+='<circle cx="'+(r()*400).toFixed(1)+'" cy="'+(r()*220).toFixed(1)+'" r="'+(0.7+r()*1.3).toFixed(2)+'" fill="#fff" opacity="'+(0.45+r()*0.5).toFixed(2)+'"/>';return o}
-function rain(n,seed){const r=rng(seed);let o='<g stroke="#cfd8ec" stroke-width=".8" stroke-linecap="round">';for(let i=0;i<n;i++){const x=r()*430,y=r()*220,l=8+r()*10;o+='<line x1="'+x.toFixed(1)+'" y1="'+y.toFixed(1)+'" x2="'+(x-l*0.3).toFixed(1)+'" y2="'+(y+l).toFixed(1)+'" opacity="'+(0.15+r()*0.25).toFixed(2)+'"/>'}return o+'</g>'}
-function skyline(seed){
-  const r=rng(seed);let o='',x=-4;
-  while(x<404){
-    const w=18+r()*30,h=40+r()*70,top=168-h;
-    o+='<rect x="'+x.toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+(h+60).toFixed(1)+'" fill="#0e1018"/>';
-    for(let wy=top+6;wy<160;wy+=9)for(let wx=x+4;wx<x+w-5;wx+=7)if(r()<0.28)o+='<rect x="'+wx.toFixed(1)+'" y="'+wy.toFixed(1)+'" width="3" height="4" fill="#ffd27a" opacity="'+(0.5+r()*0.5).toFixed(2)+'"/>';
-    x+=w+1;
-  }
-  return o;
-}
 const SCENES=[
   /* Skog i skymning */
   '<defs><linearGradient id="s0a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24343d"/><stop offset="1" stop-color="#141e25"/></linearGradient>'+
@@ -404,12 +393,20 @@ const SCENES=[
   '<path d="M-10,96 C90,60 170,96 250,62 S360,66 410,40 L410,20 C330,40 260,30 210,46 S80,40 -10,74 Z" fill="url(#s7c)"/>'+
   '<rect y="172" width="400" height="48" fill="#0b1724"/><rect y="176" width="400" height="10" fill="#6af2b8" opacity=".12"/>'+
   pines(176,22,17,'#03060c',14,34),
-  /* Stadens ljus i regn */
-  '<defs><linearGradient id="s8a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2236"/><stop offset="0.6" stop-color="#4a3e5c"/><stop offset="1" stop-color="#8a5a6a"/></linearGradient>'+
-  '<linearGradient id="s8b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2f44"/><stop offset="1" stop-color="#0c0d14"/></linearGradient></defs>'+
-  '<rect width="400" height="220" fill="url(#s8a)"/>'+skyline(5)+
-  '<rect y="168" width="400" height="52" fill="url(#s8b)"/><g fill="#ffd27a" opacity=".25"><rect x="60" y="174" width="3" height="30"/><rect x="150" y="176" width="2" height="24"/><rect x="250" y="174" width="3" height="34"/><rect x="330" y="177" width="2" height="22"/></g>'+
-  rain(90,9),
+  /* Hamnen i kvällsljus */
+  '<defs><linearGradient id="s8a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f3352"/><stop offset="0.5" stop-color="#9a5a72"/><stop offset="0.82" stop-color="#ef9a5c"/><stop offset="1" stop-color="#ffd08c"/></linearGradient>'+
+  '<linearGradient id="s8b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6c5a74"/><stop offset="1" stop-color="#151a26"/></linearGradient></defs>'+
+  '<rect width="400" height="140" fill="url(#s8a)"/>'+
+  '<path d="M150,140 Q230,104 300,112 Q350,116 400,104 L400,140 Z" fill="#3a3348" opacity=".75"/>'+
+  '<path d="M240,140 Q300,120 360,126 Q385,128 400,122 L400,140 Z" fill="#241f30"/>'+pines(126,10,29,'#241f30',8,18).replace('M0,220 L0,126','M0,126 L0,126')+
+  '<rect y="138" width="400" height="82" fill="url(#s8b)"/>'+
+  '<g fill="#ffd08c"><rect x="120" y="146" width="70" height="2" opacity=".45"/><rect x="138" y="154" width="40" height="2" opacity=".3"/></g>'+
+  '<path d="M0,96 Q30,88 60,98 L92,118 L120,140 L120,220 L0,220 Z" fill="#100e17"/>'+
+  '<path d="M8,96 L14,64 L20,96 Z M24,95 L31,52 L38,97 Z M42,98 L48,70 L54,99 Z M60,100 L65,80 L70,104 Z" fill="#100e17"/>'+
+  '<g fill="#0c0b12"><rect x="120" y="160" width="190" height="5"/><rect x="128" y="160" width="4" height="40"/><rect x="170" y="160" width="4" height="36"/><rect x="214" y="160" width="4" height="34"/><rect x="258" y="160" width="4" height="32"/><rect x="302" y="160" width="4" height="30"/></g>'+
+  '<g fill="#0c0b12"><path d="M228,178 L292,178 L284,190 L236,190 Z"/><rect x="250" y="168" width="18" height="10"/><rect x="258" y="134" width="1.6" height="44"/><path d="M259.6,138 L282,176 L259.6,176 Z" opacity=".85"/></g>'+
+  '<circle cx="268" cy="172" r="1.6" fill="#ffd27a"/>'+
+  '<g stroke="#2a2433" stroke-width="1.3" fill="none" stroke-linecap="round"><path d="M170,52 l5,4 l5,-4"/><path d="M190,42 l4,3 l4,-3"/></g>',
   /* Bryggan */
   '<defs><linearGradient id="s9a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2f55"/><stop offset="0.62" stop-color="#d36b5a"/><stop offset="1" stop-color="#ffc177"/></linearGradient>'+
   '<linearGradient id="s9b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c96f55"/><stop offset="1" stop-color="#2a2238"/></linearGradient></defs>'+
@@ -456,7 +453,7 @@ const today=()=>dateStr(new Date());
 const state={mode:'loading',loaded:false,readOnly:false,note:'',settings:null,entries:new Map(),days:new Map(),weeks:new Map(),
   date:today(),person:'p0',me:null,view:'idag'};
 /* Höj vid varje ändring. Öppna appar jämför mot filen på servern och laddar om när den skiljer sig. */
-const APP_VERSION='2026-12-05.2';
+const APP_VERSION='2026-12-05.3';
 const SB_URL='https://uqrncdwoshnggdtybuao.supabase.co';
 const SB_KEY='sb_publishable_Jx4bZglSeolNNAl8P3spRA_dbYWYBfO'; /* öppen nyckel, gjord för att ligga i sidan */
 const TEST=/[?&]lokal=1/.test(location.search);
