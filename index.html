@@ -453,7 +453,7 @@ const today=()=>dateStr(new Date());
 const state={mode:'loading',loaded:false,readOnly:false,note:'',settings:null,entries:new Map(),days:new Map(),weeks:new Map(),
   date:today(),person:'p0',me:null,view:'idag'};
 /* Höj vid varje ändring. Öppna appar jämför mot filen på servern och laddar om när den skiljer sig. */
-const APP_VERSION='2026-12-05.4';
+const APP_VERSION='2026-12-05.5';
 const SB_URL='https://uqrncdwoshnggdtybuao.supabase.co';
 const SB_KEY='sb_publishable_Jx4bZglSeolNNAl8P3spRA_dbYWYBfO'; /* öppen nyckel, gjord för att ligga i sidan */
 const TEST=/[?&]lokal=1/.test(location.search);
@@ -1197,6 +1197,33 @@ function chartBest(all){
   c.append(svg,ro,dataTable(['Aktivitet','Gånger','Snitt efter'],rows.map(r=>[r.name,r.n,fmt(r.avg)])));
   return c;
 }
+function chartCount(person,all){
+  const c=h('section',{class:'paper'},h('h2',{text:'Aktiviteter per dag'}));
+  const by=new Map();all.forEach(e=>{if(e.date)by.set(e.date,(by.get(e.date)||0)+1)});
+  if(by.size<3){c.append(waiting('Visas när aktiviteter finns inlagda på minst tre dagar. Nu finns '+by.size+'.'));return c}
+  const first=[...by.keys()].sort()[0],last=today()>first?today():first;
+  const span=daysBetween(first,last),days=[];
+  for(let i=0;i<=span;i++){const d=addDays(first,i);days.push({date:d,n:by.get(d)||0})}
+  const max=Math.max(4,...days.map(d=>d.n)),top=Math.ceil(max/2)*2;
+  c.append(h('p',{class:'small',text:'Alla inlagda aktiviteter, med eller utan siffra. Snitt '+fmt(avg(days.map(d=>d.n)))+' per dag.'}));
+  const X0=24,X1=332,Y0=14,Y1=150,H=172,sp=Math.max(span,1);
+  const x=i=>X0+i*(X1-X0)/sp,y=v=>Y1-v*(Y1-Y0)/top;
+  const ro=readout();
+  const svg=s('svg',{class:'chart',viewBox:'0 0 340 '+H,role:'group','aria-label':'Antal aktiviteter per dag'});
+  [0,top/2,top].forEach(v=>svg.append(s('line',{class:'grid',x1:X0-6,x2:X1+6,y1:y(v),y2:y(v)}),s('text',{x:0,y:y(v)+4,text:String(v)})));
+  svg.append(s('text',{x:X0-6,y:H-4,text:dm(first)}),s('text',{x:X1+6,y:H-4,'text-anchor':'end',text:dm(last)}));
+  if(span>=14)svg.append(s('text',{x:(X0+X1)/2,y:H-4,'text-anchor':'middle',text:dm(addDays(first,Math.round(span/2)))}));
+  svg.append(s('path',{d:'M'+days.map((d,i)=>x(i).toFixed(1)+','+y(d.n).toFixed(1)).join(' L'),fill:'none',stroke:'var(--c-after)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
+  const band=(X1-X0)/sp;
+  days.forEach((d,i)=>{
+    const cx=x(i),cy=y(d.n),type=getDay(person,d.date).type;
+    const label=niceDate(d.date,{weekday:'long',day:'numeric',month:'short'})+': '+(d.n===1?'1 aktivitet':d.n+' aktiviteter')+(dayLabel(type)?', '+dayLabel(type).toLowerCase():'')+'.';
+    if(span<=45||d.date===last)svg.append(s('circle',{class:'ring',cx:cx,cy:cy,r:d.date===last?4.5:3.5,fill:'var(--c-after)'}));
+    svg.append(hit({x:cx-Math.max(band,12)/2,y:Y0-6,width:Math.max(band,12),height:Y1-Y0+12},label,ro));
+  });
+  c.append(svg,ro,dataTable(['Dag','Aktiviteter'],days.slice().reverse().map(d=>[dm(d.date),d.n])));
+  return c;
+}
 function chartDays(person,all){
   const c=h('section',{class:'paper'},h('h2',{text:'Dagarna över tid'}));
   const days=dayAverages(all);
@@ -1261,7 +1288,7 @@ function renderCharts(view){
   const all=[...state.entries.values()].filter(e=>e.person===p.id);
   view.append(peopleTabs());
   view.append(h('p',{class:'ondark',text:'Senaste tio veckorna för '+String(p.name)+'. Diagrammen fylls på allt eftersom ni registrerar.'}));
-  view.append(chartGuess(all),chartBest(all),chartSleep(p.id,all),chartDays(p.id,all));
+  view.append(chartCount(p.id,all),chartGuess(all),chartBest(all),chartSleep(p.id,all),chartDays(p.id,all));
 }
 
 /* ---------- Inställningar ---------- */
